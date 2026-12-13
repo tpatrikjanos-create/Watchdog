@@ -45,6 +45,8 @@ enum class FixAction(val label: String) {
     USAGE_ACCESS("Engedély megadása"),
     ENABLE_SHIZUKU_MODULE("Shizuku bekapcsolása"),
     BATTERY("Beállítás"),
+    ENABLE_CONNECTION("Kapcsolat bekapcsolása"),
+    OPEN_TAILSCALE("Tailscale megnyitása"),
 }
 
 /**

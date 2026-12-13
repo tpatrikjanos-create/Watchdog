@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.system.remote.SystemApp
 import com.system.remote.core.AppLog
+import com.system.remote.server.Auth
 import com.system.remote.core.DeviceInfo
 import com.system.remote.core.FixAction
 import com.system.remote.core.ModuleId
@@ -132,7 +133,7 @@ fun OverviewScreen(modifier: Modifier, activity: Activity) {
                 InfoRow("Akkumulátor", (battery?.let { "$it%" } ?: "?") + if (charging) " (tölt)" else "")
                 InfoRow("Hálózat", DeviceInfo.network(activity))
                 InfoRow("Az app fut", DeviceInfo.formatDuration(now - SystemApp.startedAt))
-                InfoRow("Utolsó távoli kapcsolat", "– (3. fázis)", Muted)
+                InfoRow("Utolsó távoli kapcsolat", formatTime(Auth.lastConnection()))
             }
         }
         item {
@@ -191,7 +192,8 @@ fun ModulesScreen(modifier: Modifier, activity: Activity) {
     ) {
         item {
             Text(
-                "Minden funkciót külön kapcsolhatsz. A kapcsoló alatt látod, hogy ténylegesen működik-e.",
+                "Minden funkciót külön kapcsolhatsz. A kapcsoló alatt látod, hogy ténylegesen működik-e. " +
+                    "A távoli funkciókhoz a Távoli kapcsolat modul is kell.",
                 color = Muted,
                 modifier = Modifier.padding(top = 16.dp),
             )
@@ -216,6 +218,12 @@ fun ModulesScreen(modifier: Modifier, activity: Activity) {
                     }
                     else -> {}
                 }
+                if (id == ModuleId.DEVICE && enabled[id] == true && !ModuleManager.hasUsageAccess()) {
+                    OutlinedButton(onClick = { performFix(activity, FixAction.USAGE_ACCESS) }) {
+                        Text("Használati statisztika engedélyezése")
+                    }
+                }
+                if (enabled[id] == true) ModuleOptions(id)
             }
         }
         item { Spacer(Modifier.padding(8.dp)) }

@@ -5,6 +5,7 @@ plugins {
 }
 
 // GitHub Actions run number -> every build gets a higher version, so updates install cleanly.
+val scrcpyVersion = rootProject.file("scrcpy.version").readText().trim()
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
@@ -16,7 +17,8 @@ android {
         minSdk = 30
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "0.2.$buildNumber"
+        versionName = "1.0.$buildNumber"
+        buildConfigField("String", "SCRCPY_VERSION", "\"$scrcpyVersion\"")
     }
 
     signingConfigs {
@@ -66,6 +68,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+    implementation("org.nanohttpd:nanohttpd-websocket:2.3.1")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 }

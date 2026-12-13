@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
+import java.net.Inet4Address
+import java.net.NetworkInterface
 
 object DeviceInfo {
     fun batteryPercent(context: Context): Int? {
@@ -33,6 +35,18 @@ object DeviceInfo {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         return pm.isIgnoringBatteryOptimizations(context.packageName)
     }
+
+    /** First address in Tailscale's 100.64.0.0/10 range, if the Tailscale app is connected. */
+    fun tailscaleIp(): String? = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList()
+            .flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<Inet4Address>()
+            .map { it.hostAddress ?: "" }
+            .firstOrNull {
+                val p = it.split(".")
+                p.size == 4 && p[0] == "100" && (p[1].toIntOrNull() ?: 0) in 64..127
+            }
+    }.getOrNull()
 
     fun formatDuration(ms: Long): String {
         val s = ms / 1000

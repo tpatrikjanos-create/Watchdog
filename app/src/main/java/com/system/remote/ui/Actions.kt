@@ -28,6 +28,12 @@ fun performFix(activity: Activity, fix: FixAction) {
             ModuleManager.setEnabled(ModuleId.SHIZUKU, true)
             null
         }
+        FixAction.ENABLE_CONNECTION -> {
+            ModuleManager.setEnabled(ModuleId.CONNECTION, true)
+            null
+        }
+        FixAction.OPEN_TAILSCALE -> activity.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
+            ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.tailscale.ipn"))
         FixAction.BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri)
     }
     if (intent == null) return

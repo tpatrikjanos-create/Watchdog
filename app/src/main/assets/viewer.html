@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System</title>
+<style>
+  :root { --bg:#0e0f13; --card:#1a1c22; --line:#2a2d35; --text:#e8eaed; --muted:#8a8f98; --accent:#ffb020; --good:#4ade80; --warn:#fbbf24; --bad:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; flex-wrap:wrap; }
+  .logo { color:var(--accent); font-weight:900; font-size:28px; line-height:1; }
+  .brand { font-weight:700; font-size:18px; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; margin-left:auto; }
+  nav button { background:none; border:0; color:var(--muted); padding:8px 12px; border-radius:8px; cursor:pointer; font:inherit; }
+  nav button.on { background:var(--card); color:var(--text); }
+  main { max-width:1100px; margin:0 auto; padding:20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+  .card { background:var(--card); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .card h3 { margin:0 0 10px; font-size:16px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:3px 0; }
+  .muted { color:var(--muted); } .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .big { font-size:26px; font-weight:700; }
+  button.btn, label.btn { background:var(--accent); color:#1a1300; border:0; border-radius:8px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; display:inline-block; }
+  button.ghost { background:none; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  input[type=text], input[type=password], select { background:#111317; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font:inherit; }
+  .switch { position:relative; width:44px; height:24px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .switch span { position:absolute; inset:0; background:#3a3d45; border-radius:24px; cursor:pointer; transition:.15s; }
+  .switch span:before { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.15s; }
+  .switch input:checked + span { background:var(--accent); }
+  .switch input:checked + span:before { transform:translateX(20px); }
+  .module { display:flex; gap:12px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
+  .module:first-of-type { border-top:0; }
+  .module .info { flex:1; }
+  .files { width:100%; border-collapse:collapse; }
+  .files td { padding:6px 8px; border-top:1px solid var(--line); vertical-align:middle; }
+  .files tr:hover td { background:#20232a; }
+  .files .name { cursor:pointer; word-break:break-all; }
+  .thumb { width:44px; height:44px; object-fit:cover; border-radius:6px; background:#111; display:block; }
+  .icon { width:44px; height:44px; display:flex; align-items:center; justify-content:center; font-size:22px; background:#111317; border-radius:6px; }
+  .crumbs a { color:var(--accent); cursor:pointer; text-decoration:none; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  #screenWrap { background:#000; border-radius:12px; display:flex; justify-content:center; align-items:center; min-height:360px; overflow:hidden; }
+  #screenCanvas, #screenImg { max-width:100%; max-height:80vh; display:block; }
+  .notif { padding:10px 0; border-top:1px solid var(--line); }
+  .notif:first-child { border-top:0; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:20px; background:#2a2d35; color:var(--muted); }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:#111317; padding:12px; border-radius:8px; max-height:60vh; overflow:auto; }
+  #login { max-width:380px; margin:12vh auto; text-align:center; }
+  #login input { font-size:28px; letter-spacing:8px; text-align:center; width:220px; margin:16px 0; }
+  .hidden { display:none !important; }
+  #lightbox { position:fixed; inset:0; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; z-index:20; cursor:zoom-out; }
+  #lightbox img, #lightbox video { max-width:95vw; max-height:92vh; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#2a2d35; padding:10px 18px; border-radius:8px; z-index:30; max-width:90vw; }
+  .bar { background:#2a2420; border:1px solid var(--accent); border-radius:8px; padding:8px 12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  progress { width:160px; }
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden">
+  <div class="logo" style="font-size:64px">!</div>
+  <h2>System</h2>
+  <p class="muted">Írd be a telefonon látható 6 jegyű párosító kódot.<br>(System app → Kapcsolat fül)</p>
+  <input id="code" type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000000">
+  <br><button class="btn" id="pairBtn">Belépés</button>
+  <p id="loginMsg" class="bad"></p>
+</section>
+
+<div id="app" class="hidden">
+<header>
+  <span class="logo">!</span><span class="brand">System</span>
+  <span id="conn" class="pill">…</span>
+  <nav id="nav"></nav>
+</header>
+<main>
+  <section data-tab="overview">
+    <div class="grid" id="deviceGrid"></div>
+    <div class="card"><h3>Modulok</h3><div id="modules"></div></div>
+  </section>
+
+  <section data-tab="screen" class="hidden">
+    <div class="card">
+      <div class="toolbar">
+        <button class="btn" id="liveBtn">Élő kép indítása</button>
+        <button class="ghost" id="snapBtn">Gyorskép mód</button>
+        <button class="ghost" id="wakeBtn">Képernyő felébresztése</button>
+        <button class="ghost" id="fullBtn">Teljes képernyő</button>
+        <a class="ghost" id="saveSnap" style="text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 12px">Képernyőkép mentése</a>
+        <span id="screenInfo" class="muted"></span>
+      </div>
+      <div id="secureNote" class="bar hidden"></div>
+      <div id="screenWrap"><canvas id="screenCanvas"></canvas><img id="screenImg" class="hidden" alt=""><span id="screenMsg" class="muted">Nyomd meg az „Élő kép indítása” gombot.</span></div>
+    </div>
+    <div class="card"><h3>Minőség</h3>
+      <div class="toolbar">
+        <label>Felbontás <select id="qSize"><option>720</option><option>1280</option><option>1920</option></select></label>
+        <label>FPS <select id="qFps"><option>15</option><option>30</option><option>60</option></select></label>
+        <label>Mbit/s <select id="qRate"><option>2</option><option>4</option><option>8</option></select></label>
+      </div>
+      <p class="muted">Csak nézés: a böngészőből nem lehet vezérelni a telefont. Lezárt telefonon a zárolási képernyő látszik.</p>
+    </div>
+  </section>
+
+  <section data-tab="files" class="hidden">
+    <div class="card">
+      <div class="toolbar">
+        <span class="crumbs" id="crumbs"></span>
+        <span style="flex:1"></span>
+        <button class="ghost" id="mkdirBtn">Új mappa</button>
+        <label class="btn">Feltöltés<input type="file" id="upload" multiple hidden></label>
+        <progress id="upProg" class="hidden" max="100" value="0"></progress>
+      </div>
+      <div id="clipBar" class="bar hidden"></div>
+      <table class="files"><tbody id="fileList"></tbody></table>
+    </div>
+    <div class="card"><h3>Engedélyezett műveletek</h3><div id="filePerms" class="grid"></div></div>
+  </section>
+
+  <section data-tab="notifs" class="hidden">
+    <div class="card">
+      <div class="toolbar"><h3 style="margin:0">Értesítések</h3><span style="flex:1"></span><button class="ghost" id="clearNotifs">Előzmények törlése</button></div>
+      <div id="notifList"></div>
+    </div>
+    <div class="card"><h3>Beállítások</h3>
+      <div class="row"><span>Üzenet-előnézet</span><label class="switch"><input type="checkbox" id="nPrev"><span></span></label></div>
+      <div class="row"><span>Előzmények mentése</span><label class="switch"><input type="checkbox" id="nHist"><span></span></label></div>
+      <div class="row"><span>Megőrzés</span><select id="nRet"><option value="1">1 nap</option><option value="7">7 nap</option><option value="30">30 nap</option></select></div>
+      <h3 style="margin-top:16px">Melyik appok értesítései jelenjenek meg</h3>
+      <input type="text" id="appFilter" placeholder="Keresés…" style="width:100%;margin-bottom:8px">
+      <div id="appPick" style="max-height:340px;overflow:auto"></div>
+    </div>
+  </section>
+
+  <section data-tab="apps" class="hidden">
+    <div class="card"><h3>Telepített appok</h3><p class="muted" id="appsNote"></p><table class="files"><tbody id="appList"></tbody></table></div>
+  </section>
+
+  <section data-tab="security" class="hidden">
+    <div class="card"><h3>Bejelentkezett eszközök</h3><div id="sessions"></div>
+      <div class="toolbar" style="margin-top:12px"><button class="ghost" id="logoutBtn">Kijelentkezés erről a gépről</button>
+      <label>Lejárat használat nélkül <select id="timeout"><option value="1">1 nap</option><option value="7">7 nap</option><option value="30">30 nap</option><option value="90">90 nap</option></select></label></div>
+    </div>
+    <div class="card"><h3>Kapcsolati előzmények</h3><pre id="history"></pre></div>
+  </section>
+
+  <section data-tab="log" class="hidden">
+    <div class="card"><div class="toolbar"><h3 style="margin:0">Napló</h3><span style="flex:1"></span><button class="ghost" id="logRefresh">Frissítés</button></div><pre id="logText"></pre></div>
+  </section>
+</main>
+</div>
+
+<div id="lightbox" class="hidden"></div>
+<div id="toast" class="hidden"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtBytes = (b) => { if (b == null) return "–"; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 1 : 0) + " " + u[i]; };
+const fmtTime = (t) => t ? new Date(t).toLocaleString("hu-HU") : "–";
+const fmtDur = (ms) => { const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + " nap " : "") + h + " óra " + m + " perc"; };
+
+let token = null;
+try { token = localStorage.getItem("sys_token"); } catch (e) {}
+const saveToken = (t) => { token = t; try { t ? localStorage.setItem("sys_token", t) : localStorage.removeItem("sys_token"); } catch (e) {} };
+
+function toast(msg, ms = 3000) { const t = $("toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add("hidden"), ms); }
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {}, { "Authorization": "Bearer " + token });
+  if (opts.json !== undefined) { headers["Content-Type"] = "application/json; charset=utf-8"; opts.body = JSON.stringify(opts.json); opts.method = opts.method || "POST"; }
+  let r;
+  try { r = await fetch(path, Object.assign({}, opts, { headers })); }
+  catch (e) { setConn(false); throw new Error("A telefon nem érhető el. Fut a Tailscale mindkét eszközön?"); }
+  setConn(true);
+  if (r.status === 401) { showLogin(); throw new Error("Jelentkezz be újra."); }
+  const ct = r.headers.get("content-type") || "";
+  if (ct.includes("json")) { const j = await r.json(); if (!r.ok) throw new Error(j.error || ("Hiba " + r.status)); return j; }
+  if (!r.ok) throw new Error("Hiba " + r.status);
+  return r;
+}
+const q = (p) => encodeURIComponent(p);
+const withToken = (url) => url + (url.includes("?") ? "&" : "?") + "t=" + q(token);
+
+function setConn(ok) { const c = $("conn"); c.textContent = ok ? "Kapcsolódva" : "Nincs kapcsolat"; c.style.color = ok ? "var(--good)" : "var(--bad)"; }
+
+// ---------- login ----------
+function showLogin() { saveToken(null); stopLive(); $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("code").focus(); }
+async function pair() {
+  $("loginMsg").textContent = "";
+  try {
+    const r = await fetch("/api/pair", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ code: $("code").value.replace(/\s/g, ""), name: browserName() }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Hiba");
+    saveToken(j.token); start();
+  } catch (e) { $("loginMsg").textContent = e.message; }
+}
+function browserName() { const ua = navigator.userAgent; const b = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Böngésző"; const os = /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : /Android/.test(ua) ? "Android" : /Linux/.test(ua) ? "Linux" : ""; return b + (os ? " · " + os : ""); }
+$("pairBtn").onclick = pair;
+$("code").onkeydown = (e) => { if (e.key === "Enter") pair(); };
+
+// ---------- tabs ----------
+const TABS = [["overview","Áttekintés"],["screen","Képernyő"],["files","Fájlok"],["notifs","Értesítések"],["apps","Appok"],["security","Biztonság"],["log","Napló"]];
+let current = "overview";
+function buildNav() {
+  $("nav").innerHTML = TABS.map(([id, t]) => `<button data-id="${id}" class="${id === current ? "on" : ""}">${t}</button>`).join("");
+  $("nav").querySelectorAll("button").forEach(b => b.onclick = () => openTab(b.dataset.id));
+}
+function openTab(id) {
+  current = id; buildNav();
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.dataset.tab !== id));
+  if (id !== "screen") { stopLive(); stopSnap(); }
+  ({ overview: loadStatus, screen: loadScreen, files: () => loadFiles(cwd), notifs: loadNotifs, apps: loadApps, security: loadSecurity, log: loadLog }[id] || (() => {}))();
+}
+
+// ---------- overview ----------
+let lastStatus = null;
+async function loadStatus() {
+  try {
+    const s = await api("/api/status"); lastStatus = s;
+    const d = s.device;
+    const card = (t, v, sub = "") => `<div class="card"><div class="muted">${t}</div><div class="big">${v}</div><div class="muted">${sub}</div></div>`;
+    $("deviceGrid").innerHTML =
+      card("Akkumulátor", (d.battery >= 0 ? d.battery + "%" : "?"), (d.charging ? "Tölt" : "Nem tölt") + (d.batteryTemp != null ? " · " + d.batteryTemp.toFixed(1) + " °C" : "")) +
+      card("Hálózat", esc(d.network), "Tailscale: " + esc(d.tailscaleIp || "–")) +
+      card("Tárhely", fmtBytes(d.storageFree) + " szabad", "összesen " + fmtBytes(d.storageTotal)) +
+      card("Memória", fmtBytes(d.ramFree) + " szabad", "összesen " + fmtBytes(d.ramTotal)) +
+      card("Telefon", esc(d.model), "Android " + esc(d.android) + " · bekapcsolva " + fmtDur(d.deviceUptime)) +
+      card("Shizuku", s.shizuku.running ? (s.shizuku.granted ? "Fut" : "Nincs engedély") : "Nem fut", (s.shizuku.fork ? "Watchdogos fork" : "") + " " + esc(s.shizuku.version || "")) +
+      card("System app", "Fut", fmtDur(d.appUptime));
+    $("modules").innerHTML = s.modules.map(m => {
+      const cls = m.state === "working" ? "good" : m.state === "unavailable" ? "warn" : "muted";
+      const label = m.state === "working" ? "Működik" : m.state === "unavailable" ? "Nem elérhető" : "Kikapcsolva";
+      const lock = m.id === "CONNECTION";
+      return `<div class="module"><div class="info"><b>${esc(m.title)}</b> <span class="${cls}">· ${label}</span><div class="muted">${esc(m.detail || m.description)}</div></div>
+        <label class="switch" title="${lock ? "Csak a telefonon kapcsolható ki" : ""}"><input type="checkbox" data-mod="${m.id}" ${m.enabled ? "checked" : ""} ${lock ? "disabled" : ""}><span></span></label></div>`;
+    }).join("");
+    $("modules").querySelectorAll("input[data-mod]").forEach(i => i.onchange = async () => {
+      try { await api("/api/modules", { json: { id: i.dataset.mod, enabled: i.checked } }); setTimeout(loadStatus, 600); } catch (e) { toast(e.message); }
+    });
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- screen ----------
+let ws = null, decoder = null, configData = null, waitingKey = true, keepAlive = null, snapTimer = null, frames = 0, fpsTimer = null;
+const canLive = () => window.isSecureContext && "VideoDecoder" in window;
+
+async function loadScreen() {
+  try {
+    const st = await api("/api/settings");
+    $("qSize").value = String(st.screen.maxSize); $("qFps").value = String(st.screen.maxFps); $("qRate").value = String(st.screen.bitrate);
+  } catch (e) {}
+  const note = $("secureNote");
+  if (!canLive()) {
+    note.classList.remove("hidden");
+    note.innerHTML = `Az élő képhez a Chrome-ban egyszer engedélyezni kell ezt a címet:<br>
+      1. Nyisd meg: <b>chrome://flags/#unsafely-treat-insecure-origin-as-secure</b><br>
+      2. A mezőbe írd be: <b>${esc(location.origin)}</b> → Enabled → Relaunch.<br>
+      Addig a <b>Gyorskép mód</b> működik (kb. másodpercenként egy kép).`;
+    $("liveBtn").disabled = true;
+  } else { note.classList.add("hidden"); $("liveBtn").disabled = false; }
+  $("saveSnap").href = withToken("/api/screen/snapshot");
+  $("saveSnap").download = "kepernyo.png";
+}
+["qSize","qFps","qRate"].forEach(id => $(id).onchange = async () => {
+  try { await api("/api/settings", { json: { screen: { maxSize: +$("qSize").value, maxFps: +$("qFps").value, bitrate: +$("qRate").value } } }); toast("Mentve. Az élő kép újraindul."); if (ws) { stopLive(); setTimeout(startLive, 800); } }
+  catch (e) { toast(e.message); }
+});
+
+function codecFromSps(buf) {
+  for (let i = 0; i + 4 < buf.length; i++) {
+    if (buf[i] === 0 && buf[i+1] === 0 && buf[i+2] === 1 && (buf[i+3] & 0x1f) === 7) {
+      const h = (n) => n.toString(16).padStart(2, "0");
+      return "avc1." + h(buf[i+4]) + h(buf[i+5]) + h(buf[i+6]);
+    }
+  }
+  return "avc1.42E01E";
+}
+function setupDecoder() {
+  if (decoder && decoder.state !== "closed") { try { decoder.close(); } catch (e) {} }
+  const canvas = $("screenCanvas"), ctx = canvas.getContext("2d");
+  decoder = new VideoDecoder({
+    output: (frame) => {
+      if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) { canvas.width = frame.displayWidth; canvas.height = frame.displayHeight; }
+      ctx.drawImage(frame, 0, 0); frame.close(); frames++;
+      $("screenMsg").classList.add("hidden");
+    },
+    error: (e) => { console.warn(e); waitingKey = true; setTimeout(() => { if (ws && configData) setupDecoder(); }, 50); },
+  });
+  decoder.configure({ codec: codecFromSps(configData), optimizeForLatency: true, hardwareAcceleration: "no-preference" });
+  waitingKey = true;
+}
+function startLive() {
+  stopSnap(); stopLive();
+  $("screenImg").classList.add("hidden"); $("screenCanvas").classList.remove("hidden");
+  $("screenMsg").textContent = "Kapcsolódás… (az első kép pár másodperc)"; $("screenMsg").classList.remove("hidden");
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/screen?t=" + q(token));
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { keepAlive = setInterval(() => { try { ws.send("p"); } catch (e) {} }, 5000); };
+  ws.onmessage = (ev) => {
+    if (typeof ev.data === "string") {
+      const m = JSON.parse(ev.data);
+      if (m.type === "meta") $("screenInfo").textContent = m.width + "×" + m.height;
+      if (m.type === "end") { $("screenMsg").textContent = "Leállt: " + m.reason; $("screenMsg").classList.remove("hidden"); stopLive(); }
+      return;
+    }
+    const u8 = new Uint8Array(ev.data);
+    const flags = u8[0], data = u8.subarray(9);
+    let pts = 0; for (let i = 1; i < 9; i++) pts = pts * 256 + u8[i];
+    if (flags & 1) { configData = data.slice(); setupDecoder(); return; }
+    if (!decoder || decoder.state !== "configured") return;
+    const key = (flags & 2) !== 0;
+    if (waitingKey && !key) return;
+    let payload = data;
+    if (key && configData) { payload = new Uint8Array(configData.length + data.length); payload.set(configData); payload.set(data, configData.length); }
+    waitingKey = false;
+    try { decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: pts, data: payload })); }
+    catch (e) { waitingKey = true; }
+  };
+  ws.onclose = () => { clearInterval(keepAlive); if (ws) { $("screenMsg").textContent = "A kapcsolat megszakadt."; $("screenMsg").classList.remove("hidden"); } ws = null; $("liveBtn").textContent = "Élő kép indítása"; };
+  $("liveBtn").textContent = "Élő kép leállítása";
+  frames = 0; clearInterval(fpsTimer);
+  fpsTimer = setInterval(() => { const base = $("screenInfo").textContent.split(" ·")[0]; $("screenInfo").textContent = base + " · " + frames + " fps"; frames = 0; }, 1000);
+}
+function stopLive() {
+  clearInterval(keepAlive); clearInterval(fpsTimer);
+  if (ws) { const w = ws; ws = null; try { w.close(); } catch (e) {} }
+  if (decoder && decoder.state !== "closed") { try { decoder.close(); } catch (e) {} }
+  decoder = null; configData = null;
+  $("liveBtn").textContent = "Élő kép indítása";
+}
+$("liveBtn").onclick = () => ws ? stopLive() : startLive();
+
+async function snapOnce() {
+  try {
+    const r = await api("/api/screen/snapshot");
+    const blob = await r.blob(); const img = $("screenImg");
+    const old = img.src; img.src = URL.createObjectURL(blob); if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+    $("screenMsg").classList.add("hidden");
+  } catch (e) { $("screenMsg").textContent = e.message; $("screenMsg").classList.remove("hidden"); stopSnap(); }
+}
+function startSnap() {
+  stopLive(); stopSnap();
+  $("screenCanvas").classList.add("hidden"); $("screenImg").classList.remove("hidden");
+  $("screenMsg").textContent = "Gyorskép betöltése…"; $("screenMsg").classList.remove("hidden");
+  const loop = async () => { await snapOnce(); if (snapTimer !== null) snapTimer = setTimeout(loop, 1000); };
+  snapTimer = 0; loop(); $("snapBtn").textContent = "Gyorskép leállítása";
+}
+function stopSnap() { if (snapTimer !== null) { clearTimeout(snapTimer); snapTimer = null; } $("snapBtn").textContent = "Gyorskép mód"; }
+$("snapBtn").onclick = () => snapTimer !== null ? stopSnap() : startSnap();
+$("wakeBtn").onclick = async () => { try { await api("/api/screen/wake", { json: {} }); toast("Felébresztve."); } catch (e) { toast(e.message); } };
+$("fullBtn").onclick = () => { const el = $("screenWrap"); (el.requestFullscreen || el.webkitRequestFullscreen).call(el); };
+
+// ---------- files ----------
+let cwd = "/", clip = null;
+const ICON = (it) => it.dir ? "📁" : it.mime.startsWith("image/") ? "🖼️" : it.mime.startsWith("video/") ? "🎬" : it.mime.startsWith("audio/") ? "🎵" : it.mime.includes("pdf") ? "📕" : "📄";
+async function loadFiles(path) {
+  try {
+    const r = await api("/api/files?path=" + q(path)); cwd = r.path;
+    const parts = cwd.split("/").filter(Boolean); let acc = "";
+    $("crumbs").innerHTML = `<a data-p="/">Belső tárhely</a>` + parts.map(p => { acc += "/" + p; return ` / <a data-p="${esc(acc)}">${esc(p)}</a>`; }).join("");
+    $("crumbs").querySelectorAll("a").forEach(a => a.onclick = () => loadFiles(a.dataset.p));
+    $("fileList").innerHTML = r.items.length ? r.items.map((it, i) => {
+      const media = it.mime.startsWith("image/") || it.mime.startsWith("video/");
+      const pic = media ? `<img class="thumb" loading="lazy" src="${esc(withToken("/api/files/thumb?path=" + q(it.path)))}" onerror="this.outerHTML='<div class=icon>${ICON(it)}</div>'">` : `<div class="icon">${ICON(it)}</div>`;
+      return `<tr><td style="width:56px">${pic}</td><td class="name" data-i="${i}">${esc(it.name)}<div class="muted">${it.dir ? "mappa" : fmtBytes(it.size)} · ${fmtTime(it.modified)}</div></td>
+        <td style="text-align:right;white-space:nowrap">
+          ${it.dir ? "" : `<button class="ghost" data-a="dl" data-i="${i}">Letöltés</button>`}
+          <button class="ghost" data-a="more" data-i="${i}">⋯</button></td></tr>`;
+    }).join("") : `<tr><td class="muted">Üres mappa.</td></tr>`;
+    $("fileList").querySelectorAll("[data-i]").forEach(el => el.onclick = () => fileAction(r.items[+el.dataset.i], el.dataset.a || "open"));
+    renderClip(); loadFilePerms();
+  } catch (e) { toast(e.message); }
+}
+function fileAction(it, a) {
+  if (a === "open") {
+    if (it.dir) return loadFiles(it.path);
+    const url = withToken("/api/files/download?inline=1&path=" + q(it.path));
+    if (it.mime.startsWith("image/")) return showLightbox(`<img src="${esc(url)}">`);
+    if (it.mime.startsWith("video/")) return showLightbox(`<video src="${esc(url)}" controls autoplay onclick="event.stopPropagation()"></video>`);
+    return window.open(url, "_blank");
+  }
+  if (a === "dl") { const l = document.createElement("a"); l.href = withToken("/api/files/download?path=" + q(it.path)); l.download = it.name; l.click(); return; }
+  if (a === "more") {
+    const c = prompt(`„${it.name}”\n\nÍrd be a számát:\n1 = Átnevezés\n2 = Másolás (máshová)\n3 = Áthelyezés (máshová)\n4 = Törlés`);
+    if (c === "1") { const n = prompt("Új név:", it.name); if (n && n !== it.name) op({ op: "rename", path: it.path, name: n }); }
+    if (c === "2" || c === "3") { clip = { op: c === "2" ? "copy" : "move", path: it.path, name: it.name }; renderClip(); toast("Most menj a célmappába, és nyomd meg a „Beillesztés ide” gombot."); }
+    if (c === "4" && confirm(`Biztosan törlöd: „${it.name}”?` + (it.dir ? "\nA mappa teljes tartalma törlődik!" : ""))) op({ op: "delete", path: it.path });
+  }
+}
+function renderClip() {
+  const b = $("clipBar");
+  if (!clip) { b.classList.add("hidden"); return; }
+  b.classList.remove("hidden");
+  b.innerHTML = `<span>${clip.op === "copy" ? "Másolás" : "Áthelyezés"}: <b>${esc(clip.name)}</b></span><span style="flex:1"></span>
+    <button class="btn" id="pasteBtn">Beillesztés ide</button><button class="ghost" id="clipCancel">Mégse</button>`;
+  $("pasteBtn").onclick = async () => { const c = clip; clip = null; await op({ op: c.op, path: c.path, target: cwd }); };
+  $("clipCancel").onclick = () => { clip = null; renderClip(); };
+}
+async function op(body) { try { await api("/api/files/op", { json: body }); toast("Kész."); } catch (e) { toast(e.message, 5000); } loadFiles(cwd); }
+$("mkdirBtn").onclick = () => { const n = prompt("Az új mappa neve:"); if (n) op({ op: "mkdir", path: cwd, name: n }); };
+$("upload").onchange = async (e) => {
+  const files = [...e.target.files]; e.target.value = "";
+  for (const f of files) {
+    await new Promise((res) => {
+      const x = new XMLHttpRequest();
+      x.open("PUT", "/api/files/upload?dir=" + q(cwd) + "&name=" + q(f.name));
+      x.setRequestHeader("Authorization", "Bearer " + token);
+      $("upProg").classList.remove("hidden");
+      x.upload.onprogress = (p) => { if (p.lengthComputable) $("upProg").value = p.loaded / p.total * 100; };
+      x.onload = () => { if (x.status !== 200) { try { toast(JSON.parse(x.responseText).error, 5000); } catch (er) { toast("Hiba " + x.status); } } res(); };
+      x.onerror = () => { toast("Feltöltési hiba."); res(); };
+      x.send(f);
+    });
+  }
+  $("upProg").classList.add("hidden"); toast("Feltöltés kész."); loadFiles(cwd);
+};
+async function loadFilePerms() {
+  try {
+    const st = await api("/api/settings");
+    const labels = { browse:"Böngészés", download:"Letöltés", upload:"Feltöltés", delete:"Törlés", rename:"Átnevezés", copy:"Másolás", move:"Áthelyezés", mkdir:"Mappa létrehozása" };
+    $("filePerms").innerHTML = Object.keys(labels).map(k => `<div class="row"><span>${labels[k]}</span><label class="switch"><input type="checkbox" data-fp="${k}" ${st.files[k] ? "checked" : ""}><span></span></label></div>`).join("");
+    $("filePerms").querySelectorAll("input").forEach(i => i.onchange = async () => { try { await api("/api/settings", { json: { files: { [i.dataset.fp]: i.checked } } }); } catch (e) { toast(e.message); } });
+  } catch (e) {}
+}
+function showLightbox(html) { const l = $("lightbox"); l.innerHTML = html; l.classList.remove("hidden"); }
+$("lightbox").onclick = () => { $("lightbox").classList.add("hidden"); $("lightbox").innerHTML = ""; };
+
+// ---------- notifications ----------
+let notifTimer = null, allowed = new Set(), appsCache = null;
+async function loadNotifs() {
+  clearTimeout(notifTimer);
+  try {
+    const r = await api("/api/notifications");
+    $("notifList").innerHTML = r.items.length ? r.items.map(n => `<div class="notif"><span class="pill">${esc(n.app)}</span> <span class="muted">${fmtTime(n.time)}</span><div><b>${esc(n.title)}</b></div><div>${esc(n.text)}</div></div>`).join("") : `<p class="muted">Nincs értesítés.</p>`;
+  } catch (e) { $("notifList").innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
+  try {
+    const st = await api("/api/settings"); const n = st.notifications;
+    $("nPrev").checked = n.previews; $("nHist").checked = n.history; $("nRet").value = String(n.retentionDays);
+    allowed = new Set(n.allowed); renderAppPick();
+  } catch (e) {}
+  if (current === "notifs") notifTimer = setTimeout(loadNotifs, 10000);
+}
+async function renderAppPick() {
+  if (!appsCache) { try { appsCache = (await api("/api/apps")).apps; } catch (e) { $("appPick").innerHTML = `<p class="muted">Az applistához kapcsold be az Eszközállapot modult. Addig az Instagram és a Messenger a telefonon állítható.</p>`; return; } }
+  const f = $("appFilter").value.toLowerCase();
+  $("appPick").innerHTML = appsCache.filter(a => !f || a.name.toLowerCase().includes(f) || a.pkg.includes(f))
+    .sort((a, b) => (allowed.has(b.pkg) - allowed.has(a.pkg)) || a.name.localeCompare(b.name, "hu"))
+    .map(a => `<div class="row"><span>${esc(a.name)} <span class="muted">${esc(a.pkg)}</span></span><label class="switch"><input type="checkbox" data-pkg="${esc(a.pkg)}" ${allowed.has(a.pkg) ? "checked" : ""}><span></span></label></div>`).join("");
+  $("appPick").querySelectorAll("input").forEach(i => i.onchange = async () => {
+    i.checked ? allowed.add(i.dataset.pkg) : allowed.delete(i.dataset.pkg);
+    try { await api("/api/settings", { json: { notifications: { allowed: [...allowed] } } }); } catch (e) { toast(e.message); }
+  });
+}
+$("appFilter").oninput = renderAppPick;
+const saveNotif = async (obj) => { try { await api("/api/settings", { json: { notifications: obj } }); loadNotifs(); } catch (e) { toast(e.message); } };
+$("nPrev").onchange = () => saveNotif({ previews: $("nPrev").checked });
+$("nHist").onchange = () => saveNotif({ history: $("nHist").checked });
+$("nRet").onchange = () => saveNotif({ retentionDays: +$("nRet").value });
+$("clearNotifs").onclick = async () => { if (!confirm("Törlöd az összes mentett értesítést?")) return; try { await api("/api/notifications/clear", { json: {} }); loadNotifs(); } catch (e) { toast(e.message); } };
+
+// ---------- apps ----------
+async function loadApps() {
+  try {
+    const r = await api("/api/apps"); appsCache = r.apps;
+    const hasUsage = r.apps.some(a => a.todayMs != null);
+    $("appsNote").textContent = r.apps.length + " app" + (hasUsage ? " · mai használat szerint rendezve" : " · a napi használathoz engedély kell a telefonon");
+    const list = [...r.apps].sort((a, b) => (b.todayMs || 0) - (a.todayMs || 0));
+    $("appList").innerHTML = list.map(a => `<tr><td>${esc(a.name)}<div class="muted">${esc(a.pkg)}${a.system ? " · rendszer" : ""}</div></td><td style="text-align:right">${a.todayMs ? Math.round(a.todayMs / 60000) + " perc ma" : ""}</td></tr>`).join("");
+  } catch (e) { $("appList").innerHTML = `<tr><td class="warn">${esc(e.message)}</td></tr>`; }
+}
+
+// ---------- security ----------
+async function loadSecurity() {
+  try {
+    const r = await api("/api/sessions");
+    $("sessions").innerHTML = r.sessions.map(s => `<div class="row"><span><b>${esc(s.name)}</b>${s.current ? ' <span class="pill">ez a gép</span>' : ""}<div class="muted">${esc(s.ip)} · utoljára ${fmtTime(s.lastSeen)} · párosítva ${fmtTime(s.created)}</div></span>
+      ${s.current ? "" : `<button class="ghost" data-rev="${esc(s.id)}">Kiléptetés</button>`}</div>`).join("");
+    $("sessions").querySelectorAll("[data-rev]").forEach(b => b.onclick = async () => { await api("/api/sessions/revoke", { json: { id: b.dataset.rev } }); loadSecurity(); });
+    $("history").textContent = r.history.join("\n") || "Még üres.";
+    const st = await api("/api/settings"); $("timeout").value = String(st.sessionTimeoutDays);
+  } catch (e) { toast(e.message); }
+}
+$("timeout").onchange = async () => { try { await api("/api/settings", { json: { sessionTimeoutDays: +$("timeout").value } }); toast("Mentve."); } catch (e) { toast(e.message); } };
+$("logoutBtn").onclick = async () => { try { await api("/api/logout", { json: {} }); } catch (e) {} showLogin(); };
+
+// ---------- log ----------
+async function loadLog() { try { const r = await api("/api/log"); $("logText").textContent = r.lines.slice().reverse().join("\n"); } catch (e) { toast(e.message); } }
+$("logRefresh").onclick = loadLog;
+
+// ---------- start ----------
+function start() {
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  buildNav(); openTab("overview");
+  clearInterval(start.t); start.t = setInterval(() => { if (current === "overview") loadStatus(); }, 5000);
+}
+if (token) start(); else showLogin();
+</script>
+</body>
+</html>

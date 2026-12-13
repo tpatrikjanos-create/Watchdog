@@ -18,18 +18,35 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: scrcpy-server letöltése
+        run: |
+          V=$(cat scrcpy.version)
+          mkdir -p app/src/main/assets
+          curl -fL -o app/src/main/assets/scrcpy-server.jar \
+            "https://github.com/Genymobile/scrcpy/releases/download/v$V/scrcpy-server-v$V"
+          ls -la app/src/main/assets
+
       - name: Aláíró kulcs előkészítése
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Hiányzik a KEYSTORE_BASE64 titok. Lásd README: 1. lépés."
-            exit 1
+            echo "::warning::Nincs beállítva a KEYSTORE_BASE64 titok (README 1. lépés). Csak fordítási próba fut, APK nem készül."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          else
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Fordítási próba (titkok nélkül)
+        if: env.SIGNED == 'false'
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
       - name: APK fordítása
+        if: env.SIGNED == 'true'
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -40,6 +57,7 @@ jobs:
           mv app/build/outputs/apk/release/app-release.apk "System-${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
+        if: env.SIGNED == 'true'
         with:
           name: System-${{ github.run_number }}
           path: System-${{ github.run_number }}.apk

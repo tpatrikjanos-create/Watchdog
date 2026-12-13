@@ -5,14 +5,17 @@ import android.content.Context
 import android.os.Environment
 import android.os.Process
 import androidx.core.app.NotificationManagerCompat
+import com.system.remote.server.RemoteServer
+import com.system.remote.server.RemoteService
+import com.system.remote.server.ScreenStreamer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Combines the saved switches with the real requirements (permissions, Shizuku) into one status per module.
- * Modules never depend on each other except where stated (Screen needs Shizuku).
+ * Combines the saved switches with the real requirements (permissions, Shizuku, server) into one
+ * status per module, and starts/stops the background server with the Connection switch.
  */
 object ModuleManager {
     private lateinit var app: Context
@@ -31,10 +34,19 @@ object ModuleManager {
         scope = appScope
         scope.launch {
             settings.enabled.collect {
+                val before = _enabled.value
                 _enabled.value = it
+                applySideEffects(before, it)
                 refresh()
             }
         }
+    }
+
+    private fun applySideEffects(before: Map<ModuleId, Boolean>, now: Map<ModuleId, Boolean>) {
+        val conn = now[ModuleId.CONNECTION] == true
+        if (conn && (before[ModuleId.CONNECTION] != true || !RemoteService.running.value)) RemoteService.start(app)
+        if (!conn && before[ModuleId.CONNECTION] == true) RemoteService.stop(app)
+        if (now[ModuleId.SCREEN] != true || now[ModuleId.SHIZUKU] != true) ScreenStreamer.stopAll()
     }
 
     fun setEnabled(id: ModuleId, value: Boolean) {
@@ -50,11 +62,9 @@ object ModuleManager {
         val new = ModuleId.entries.associateWith { compute(it) }
         _statuses.value = new
         for (id in ModuleId.entries) {
-            val before = old[id]
-            val after = new[id]
-            if (before != null && before::class != after!!::class) {
-                AppLog.i(id.title, "Állapot: ${label(after)}")
-            }
+            val before = old[id] ?: continue
+            val after = new[id] ?: continue
+            if (before::class != after::class) AppLog.i(id.title, "Állapot: ${label(after)}")
         }
     }
 
@@ -62,6 +72,7 @@ object ModuleManager {
         if (_enabled.value[id] != true) return ModuleStatus.Off
         return when (id) {
             ModuleId.SHIZUKU -> shizukuStatus()
+            ModuleId.CONNECTION -> connectionStatus()
             ModuleId.SCREEN -> when {
                 _enabled.value[ModuleId.SHIZUKU] != true -> ModuleStatus.Unavailable(
                     "A képernyő nézéséhez a Shizuku modul is kell.",
@@ -70,11 +81,12 @@ object ModuleManager {
                 shizukuStatus() !is ModuleStatus.Working -> ModuleStatus.Unavailable(
                     "A Shizuku most nem működik. Nézd meg a Shizuku fület.",
                 )
-                else -> notBuiltYet(id)
+                else -> remote("Nézhető a böngészőből" +
+                    if (ScreenStreamer.viewers > 0) " (most ${ScreenStreamer.viewers} néző)" else "")
             }
             ModuleId.FILES -> if (!Environment.isExternalStorageManager()) {
                 ModuleStatus.Unavailable("Hiányzik a „Minden fájl elérése” engedély.", FixAction.ALL_FILES)
-            } else notBuiltYet(id)
+            } else remote("A közös mappák elérhetők a böngészőből")
             ModuleId.NOTIFICATIONS -> if (!hasNotificationAccess()) {
                 ModuleStatus.Unavailable(
                     "Hiányzik az értesítés-hozzáférés. Ha a kapcsoló szürke, előbb az app adatlapján " +
@@ -82,15 +94,38 @@ object ModuleManager {
                     FixAction.NOTIFICATION_ACCESS,
                     FixAction.APP_DETAILS,
                 )
-            } else notBuiltYet(id)
-            ModuleId.DEVICE -> if (!hasUsageAccess()) {
-                ModuleStatus.Unavailable(
-                    "Az appok használati statisztikájához engedély kell.",
-                    FixAction.USAGE_ACCESS,
-                )
-            } else notBuiltYet(id)
-            ModuleId.CONNECTION -> notBuiltYet(id)
+            } else remote("Figyeli a kiválasztott appokat")
+            ModuleId.DEVICE -> remote(
+                if (hasUsageAccess()) "Akku, tárhely, memória, hálózat, appok és használat"
+                else "Működik. Az appok napi használatához külön engedély kell (Modulok → Eszközállapot).",
+            )
         }
+    }
+
+    /** Remote features work only when the Connection module is running. */
+    private fun remote(detail: String): ModuleStatus {
+        if (_enabled.value[ModuleId.CONNECTION] != true) {
+            return ModuleStatus.Unavailable(
+                "Az előfeltételek rendben, de a Távoli kapcsolat modul ki van kapcsolva.",
+                FixAction.ENABLE_CONNECTION,
+            )
+        }
+        if (!RemoteService.running.value) {
+            return ModuleStatus.Unavailable("A szerver nem fut. Nézd meg a Távoli kapcsolat modult.")
+        }
+        return ModuleStatus.Working(detail)
+    }
+
+    private fun connectionStatus(): ModuleStatus {
+        if (!RemoteService.running.value) {
+            return ModuleStatus.Unavailable(RemoteService.error.value ?: "A szerver indul…")
+        }
+        val ip = DeviceInfo.tailscaleIp()
+            ?: return ModuleStatus.Unavailable(
+                "A szerver fut, de nem látok Tailscale címet. Kapcsold be a Tailscale appot.",
+                FixAction.OPEN_TAILSCALE,
+            )
+        return ModuleStatus.Working("http://$ip:${RemoteServer.PORT}")
     }
 
     private fun shizukuStatus(): ModuleStatus {
@@ -111,14 +146,10 @@ object ModuleManager {
         }
     }
 
-    private fun notBuiltYet(id: ModuleId) = ModuleStatus.Unavailable(
-        "Az előfeltételek rendben. Maga a funkció a ${id.phase}. fázisban készül el.",
-    )
-
-    private fun hasNotificationAccess(): Boolean =
+    fun hasNotificationAccess(): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(app).contains(app.packageName)
 
-    private fun hasUsageAccess(): Boolean {
+    fun hasUsageAccess(): Boolean {
         val ops = app.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = ops.unsafeCheckOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS,
